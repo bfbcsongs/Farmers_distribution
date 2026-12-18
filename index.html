@@ -197,6 +197,13 @@
       cursor: not-allowed !important;
     }
 
+    .fixed-role-cell {
+      color: #334155;
+      font-weight: 600;
+      background: #f8fafc;
+      cursor: default !important;
+    }
+
     /* Master List Card */
     .master-card {
       background: var(--card);
@@ -446,6 +453,7 @@
     const ROWS = 4;
     const COLS = 6;
     const COL_LABELS = ["Name", "R", "P", "L", "M", "C"];
+    const FIXED_ROLE_LABELS = { 1: "deliver boy", 2: "sales boy" };
     const MASTER_LIST_KEY = "inventory_rplmc_master_list";
     const TABLES = [
       { id: 1, label: "Table1", theme: "theme-blue",   storageKey: "inventory_rplmc_data_1", lockKey: "inventory_rplmc_locked_1" },
@@ -472,14 +480,14 @@
       if (entry && typeof entry === "object") {
         return {
           table: entry.table || "Table1",
-          item: entry.item || "item1",
+          item: entry.item || "deliver boy",
           qty: entry.qty || ""
         };
       }
       const parts = String(entry || "").trim().split(/\s+/);
       return {
         table: parts[0] || "Table1",
-        item: parts[1] || "item1",
+        item: parts[1] || "deliver boy",
         qty: parts.slice(2).join(" ")
       };
     }
@@ -554,7 +562,8 @@
       for (let r = 0; r < ROWS; r++) {
         const rowData = [];
         for (let c = 0; c < COLS; c++) {
-          rowData.push(getCell(tableId, r, c).value);
+          const val = (c === 0 && FIXED_ROLE_LABELS[r]) ? FIXED_ROLE_LABELS[r] : getCell(tableId, r, c).value;
+          rowData.push(val);
         }
         data.rows.push(rowData);
       }
@@ -575,11 +584,17 @@
           data.rows.forEach((rowData, r) => {
             rowData.forEach((val, c) => {
               const input = getCell(tableId, r, c);
-              if (input && !(r === 3 && c > 0)) input.value = val;
+              if (!input || (r === 3 && c > 0)) return;
+              input.value = (c === 0 && FIXED_ROLE_LABELS[r]) ? FIXED_ROLE_LABELS[r] : val;
             });
           });
         }
       }
+      // Always enforce fixed role labels on rows 3 & 4
+      [1, 2].forEach(r => {
+        const roleInput = getCell(tableId, r, 0);
+        if (roleInput) roleInput.value = FIXED_ROLE_LABELS[r];
+      });
       const savedLock = localStorage.getItem(cfg.lockKey);
       applyLockState(tableId, savedLock === "true");
       calculateDifferences(tableId);
@@ -662,6 +677,17 @@
         row5Label.readOnly = locked;
         row5Label.classList.toggle("locked-cell", locked);
       }
+
+      // Rows 3 & 4 labels are always locked & uneditable
+      [1, 2].forEach(r => {
+        const roleInput = getCell(tableId, r, 0);
+        if (roleInput) {
+          roleInput.readOnly = true;
+          roleInput.tabIndex = -1;
+          roleInput.value = FIXED_ROLE_LABELS[r];
+          roleInput.classList.add("fixed-role-cell", "locked-cell");
+        }
+      });
     }
 
     function handleClearLockTap(tableId) {
@@ -690,8 +716,7 @@
 
       let addedAny = false;
       for (const r of [1, 2]) {
-        const rawItem = getCell(tableId, r, 0).value.trim();
-        const itemName = rawItem || `item${r}`;
+        const itemName = FIXED_ROLE_LABELS[r];
         const entries = [];
 
         for (let c = 1; c < COLS; c++) {
@@ -727,8 +752,8 @@
         d2Input.value = "";
       }
 
-      getCell(tableId, 1, 0).value = "";
-      getCell(tableId, 2, 0).value = "";
+      getCell(tableId, 1, 0).value = FIXED_ROLE_LABELS[1];
+      getCell(tableId, 2, 0).value = FIXED_ROLE_LABELS[2];
 
       calculateDifferences(tableId);
       saveData(tableId);
@@ -741,10 +766,13 @@
       document.querySelectorAll(`#table-${tableId} tbody input`).forEach(input => {
         const r = Number(input.dataset.row);
         const c = Number(input.dataset.col);
+        const isFixedRole = c === 0 && (r === 1 || r === 2);
         const isRow5Diff = r === 3 && c > 0;
         const isLockedRow = locked && (r === 0 || (r === 3 && c === 0));
-        if (!isRow5Diff && !isLockedRow) input.value = "";
+        if (!isFixedRole && !isRow5Diff && !isLockedRow) input.value = "";
       });
+      getCell(tableId, 1, 0).value = FIXED_ROLE_LABELS[1];
+      getCell(tableId, 2, 0).value = FIXED_ROLE_LABELS[2];
       tableState[tableId].deductedTotals = [0, 0, 0, 0, 0, 0];
       calculateDifferences(tableId);
       saveData(tableId);
@@ -753,7 +781,7 @@
     function openModal(tableId, r, c, inputEl) {
       activeTarget = { tableId, input: inputEl };
       setActiveTable(tableId);
-      const rowLabel = r === 1 ? "Row 3" : "Row 4";
+      const rowLabel = FIXED_ROLE_LABELS[r] || (r === 1 ? "Row 3" : "Row 4");
       modalTitle.textContent = `T${tableId} • ${rowLabel} • ${COL_LABELS[c]}`;
       customValueInput.value = inputEl.value;
       choiceModal.classList.add("open");
@@ -862,10 +890,18 @@
           input.addEventListener("focus", () => setActiveTable(cfg.id));
 
           if (c === 0) {
-            if (r === 0) input.placeholder = "Base";
-            else if (r === 3) input.placeholder = "Remaining";
-            else input.placeholder = `Item ${r}`;
-            input.addEventListener("input", () => saveData(cfg.id));
+            if (r === 0) {
+              input.placeholder = "Base";
+              input.addEventListener("input", () => saveData(cfg.id));
+            } else if (r === 3) {
+              input.placeholder = "Remaining";
+              input.addEventListener("input", () => saveData(cfg.id));
+            } else {
+              input.value = FIXED_ROLE_LABELS[r];
+              input.readOnly = true;
+              input.tabIndex = -1;
+              input.classList.add("fixed-role-cell", "locked-cell");
+            }
           } else {
             input.inputMode = "decimal";
             input.placeholder = "0";
