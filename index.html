@@ -233,7 +233,7 @@
 
     .master-list {
       margin: 0;
-      padding-left: 22px;
+      padding-left: 24px;
       display: flex;
       flex-direction: column;
       gap: 6px;
@@ -242,10 +242,39 @@
     }
 
     .master-list li {
-      padding: 6px 8px;
+      padding: 8px 12px;
       border-radius: 6px;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
+    }
+
+    .master-row {
+      display: grid;
+      grid-template-columns: 1.2fr 1.2fr 0.7fr;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .master-table {
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .master-item {
+      text-align: center;
+      color: #334155;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .master-qty {
+      text-align: right;
+      font-weight: 700;
+      color: #0f172a;
+      white-space: nowrap;
     }
 
     .master-empty {
@@ -380,7 +409,9 @@
       th, th.editable-header input, td input { font-size: 0.9rem; }
       td input { padding: 0 2px; }
       td:first-child input { padding: 0 6px; }
-      .master-list { padding-left: 20px; font-size: 0.9rem; }
+      .master-list { padding-left: 22px; font-size: 0.9rem; }
+      .master-list li { padding: 8px 10px; }
+      .master-row { gap: 10px; }
     }
   </style>
 </head>
@@ -437,7 +468,22 @@
       return isNaN(n) ? 0 : n;
     }
 
-    // Highlight active table in color and grey out the other 2
+    function normalizeTransaction(entry) {
+      if (entry && typeof entry === "object") {
+        return {
+          table: entry.table || "Table1",
+          item: entry.item || "item1",
+          qty: entry.qty || ""
+        };
+      }
+      const parts = String(entry || "").trim().split(/\s+/);
+      return {
+        table: parts[0] || "Table1",
+        item: parts[1] || "item1",
+        qty: parts.slice(2).join(" ")
+      };
+    }
+
     function setActiveTable(tableId) {
       TABLES.forEach(cfg => {
         const card = document.getElementById(`card-${cfg.id}`);
@@ -454,7 +500,6 @@
       });
     }
 
-    // Restore all tables to full color when tapping outside the tables (and modal is closed)
     document.addEventListener("pointerdown", (e) => {
       if (choiceModal.classList.contains("open")) return;
       if (!e.target.closest(".table-card") && !e.target.closest(".modal")) {
@@ -480,7 +525,6 @@
       return document.querySelector(`#table-${tableId} input[data-row="${r}"][data-col="${c}"]`);
     }
 
-    // Row 5 (Remaining) = Base (Row 2) - cumulative entered deductions - current Row 3 & Row 4 inputs
     function calculateDifferences(tableId) {
       const cum = tableState[tableId].deductedTotals;
       for (let c = 1; c < COLS; c++) {
@@ -548,7 +592,8 @@
     function loadMasterList() {
       try {
         const saved = localStorage.getItem(MASTER_LIST_KEY);
-        masterTransactions = saved ? JSON.parse(saved) : [];
+        const parsed = saved ? JSON.parse(saved) : [];
+        masterTransactions = Array.isArray(parsed) ? parsed.map(normalizeTransaction) : [];
       } catch (e) {
         masterTransactions = [];
       }
@@ -570,8 +615,18 @@
       emptyEl.style.display = "none";
       listEl.style.display = "flex";
       masterTransactions.forEach(entry => {
+        const tx = normalizeTransaction(entry);
         const li = document.createElement("li");
-        li.textContent = entry;
+        li.innerHTML = `
+          <div class="master-row">
+            <span class="master-table"></span>
+            <span class="master-item"></span>
+            <span class="master-qty"></span>
+          </div>
+        `;
+        li.querySelector(".master-table").textContent = tx.table;
+        li.querySelector(".master-item").textContent = tx.item;
+        li.querySelector(".master-qty").textContent = tx.qty;
         listEl.appendChild(li);
       });
     }
@@ -633,7 +688,6 @@
       const rawHeader = document.getElementById(`col-name-${tableId}`).value.trim();
       const tableName = (!rawHeader || rawHeader.toLowerCase() === "name") ? cfg.label : rawHeader;
 
-      // Log each deduction row (row index 1 = item1, row index 2 = item2)
       let addedAny = false;
       for (const r of [1, 2]) {
         const rawItem = getCell(tableId, r, 0).value.trim();
@@ -649,7 +703,11 @@
 
         if (entries.length > 0) {
           entries.forEach(entry => {
-            masterTransactions.push(`${tableName} ${itemName} ${entry}`);
+            masterTransactions.push({
+              table: tableName,
+              item: itemName,
+              qty: entry
+            });
           });
           addedAny = true;
         }
@@ -660,7 +718,6 @@
         renderMasterList();
       }
 
-      // Base input remains STEADY: add deductions to cumulative total, clear rows 3 & 4
       const cum = tableState[tableId].deductedTotals;
       for (let c = 1; c < COLS; c++) {
         const d1Input = getCell(tableId, 1, c);
