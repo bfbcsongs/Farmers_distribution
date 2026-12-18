@@ -184,6 +184,65 @@
       cursor: not-allowed !important;
     }
 
+    /* Master List Card */
+    .master-card {
+      background: var(--card);
+      padding: 16px;
+      border-radius: 12px;
+      border: 2px solid #cbd5e1;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+    }
+
+    .master-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 10px;
+    }
+
+    .master-header h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      color: #0f172a;
+    }
+
+    .btn-clear-list {
+      background: #fee2e2;
+      color: #b91c1c;
+      padding: 7px 14px;
+      font-size: 0.85rem;
+    }
+
+    .btn-clear-list:hover {
+      background: #fecaca;
+    }
+
+    .master-list {
+      margin: 0;
+      padding-left: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.95rem;
+      color: #1e293b;
+    }
+
+    .master-list li {
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+
+    .master-empty {
+      margin: 0;
+      font-size: 0.9rem;
+      color: #64748b;
+      text-align: center;
+      padding: 10px 0;
+    }
+
     /* Compact tinted modal anchored to visualViewport bottom */
     .modal-backdrop {
       position: fixed;
@@ -300,7 +359,7 @@
     @media (max-width: 600px) {
       body { padding: 8px 6px 24px; }
       .app { gap: 14px; }
-      .table-card { padding: 10px 6px; border-radius: 10px; }
+      .table-card, .master-card { padding: 10px 6px; border-radius: 10px; }
       .header-bar button { flex: 1; padding: 10px 8px; }
       th, td { height: 42px; }
       col.col-name { width: 30%; }
@@ -308,6 +367,7 @@
       th, th.editable-header input, td input { font-size: 0.9rem; }
       td input { padding: 0 2px; }
       td:first-child input { padding: 0 6px; }
+      .master-list { padding-left: 20px; font-size: 0.9rem; }
     }
   </style>
 </head>
@@ -342,10 +402,11 @@
     const ROWS = 4;
     const COLS = 6;
     const COL_LABELS = ["Name", "R", "P", "L", "M", "C"];
+    const MASTER_LIST_KEY = "inventory_rplmc_master_list";
     const TABLES = [
-      { id: 1, label: "T1", theme: "theme-blue",   storageKey: "inventory_rplmc_data_1", lockKey: "inventory_rplmc_locked_1" },
-      { id: 2, label: "T2", theme: "theme-teal",   storageKey: "inventory_rplmc_data_2", lockKey: "inventory_rplmc_locked_2" },
-      { id: 3, label: "T3", theme: "theme-purple", storageKey: "inventory_rplmc_data_3", lockKey: "inventory_rplmc_locked_3" }
+      { id: 1, label: "Table1", theme: "theme-blue",   storageKey: "inventory_rplmc_data_1", lockKey: "inventory_rplmc_locked_1" },
+      { id: 2, label: "Table2", theme: "theme-teal",   storageKey: "inventory_rplmc_data_2", lockKey: "inventory_rplmc_locked_2" },
+      { id: 3, label: "Table3", theme: "theme-purple", storageKey: "inventory_rplmc_data_3", lockKey: "inventory_rplmc_locked_3" }
     ];
 
     const appEl = document.getElementById("app");
@@ -356,6 +417,7 @@
 
     const tableState = {};
     let activeTarget = null; // { tableId, input }
+    let masterTransactions = [];
 
     function parseNum(val) {
       const n = parseFloat(val);
@@ -434,6 +496,49 @@
       calculateDifferences(tableId);
     }
 
+    function saveMasterList() {
+      localStorage.setItem(MASTER_LIST_KEY, JSON.stringify(masterTransactions));
+    }
+
+    function loadMasterList() {
+      try {
+        const saved = localStorage.getItem(MASTER_LIST_KEY);
+        masterTransactions = saved ? JSON.parse(saved) : [];
+      } catch (e) {
+        masterTransactions = [];
+      }
+      renderMasterList();
+    }
+
+    function renderMasterList() {
+      const listEl = document.getElementById("masterList");
+      const emptyEl = document.getElementById("masterEmpty");
+      if (!listEl || !emptyEl) return;
+
+      listEl.innerHTML = "";
+      if (masterTransactions.length === 0) {
+        emptyEl.style.display = "block";
+        listEl.style.display = "none";
+        return;
+      }
+
+      emptyEl.style.display = "none";
+      listEl.style.display = "flex";
+      masterTransactions.forEach(entry => {
+        const li = document.createElement("li");
+        li.textContent = entry;
+        listEl.appendChild(li);
+      });
+    }
+
+    function clearMasterList() {
+      if (masterTransactions.length === 0) return;
+      if (!confirm("Clear the entire Master List?")) return;
+      masterTransactions = [];
+      saveMasterList();
+      renderMasterList();
+    }
+
     function applyLockState(tableId, locked) {
       const cfg = TABLES.find(t => t.id === tableId);
       tableState[tableId].isLocked = locked;
@@ -479,6 +584,38 @@
     }
 
     function applyDeductions(tableId) {
+      const cfg = TABLES.find(t => t.id === tableId);
+      const rawHeader = document.getElementById(`col-name-${tableId}`).value.trim();
+      const tableName = (!rawHeader || rawHeader.toLowerCase() === "name") ? cfg.label : rawHeader;
+
+      // Log each deduction row (row index 1 = item1, row index 2 = item2)
+      let addedAny = false;
+      for (const r of [1, 2]) {
+        const rawItem = getCell(tableId, r, 0).value.trim();
+        const itemName = rawItem || `item${r}`;
+        const entries = [];
+
+        for (let c = 1; c < COLS; c++) {
+          const val = parseNum(getCell(tableId, r, c).value);
+          if (val !== 0) {
+            entries.push(`${val}${COL_LABELS[c]}`);
+          }
+        }
+
+        if (entries.length > 0) {
+          entries.forEach(entry => {
+            masterTransactions.push(`${tableName} ${itemName} ${entry}`);
+          });
+          addedAny = true;
+        }
+      }
+
+      if (addedAny) {
+        saveMasterList();
+        renderMasterList();
+      }
+
+      // Push deductions into Base row and clear rows 3 & 4
       for (let c = 1; c < COLS; c++) {
         const baseInput = getCell(tableId, 0, c);
         const d1Input   = getCell(tableId, 1, c);
@@ -648,7 +785,23 @@
       loadData(cfg.id);
     }
 
+    function buildMasterListCard() {
+      const card = document.createElement("div");
+      card.className = "master-card";
+      card.innerHTML = `
+        <div class="master-header">
+          <h2>Master List</h2>
+          <button class="btn-clear-list" onclick="clearMasterList()">Clear List</button>
+        </div>
+        <p id="masterEmpty" class="master-empty">No transactions yet.</p>
+        <ol id="masterList" class="master-list" style="display:none;"></ol>
+      `;
+      appEl.appendChild(card);
+      loadMasterList();
+    }
+
     TABLES.forEach(buildTableInstance);
+    buildMasterListCard();
   </script>
 </body>
 </html>
