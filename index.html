@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, interactive-widget=resizes-content" />
   <title>Inventory App</title>
   <style>
     :root {
@@ -13,10 +13,10 @@
       --primary-hover: #1d4ed8;
       --header-bg: #1e293b;
       --text: #111827;
-      --base-bg: #dbeafe;      /* Row 2: Base input */
-      --diff-bg: #dcfce7;      /* Row 5: Remaining (positive/zero) */
+      --base-bg: #dbeafe;
+      --diff-bg: #dcfce7;
       --diff-text: #166534;
-      --diff-neg-bg: #fee2e2;  /* Row 5: Remaining (negative) */
+      --diff-neg-bg: #fee2e2;
       --diff-neg-text: #991b1b;
     }
 
@@ -84,10 +84,6 @@
       color: #ffffff;
     }
 
-    .btn-clear.locked:hover {
-      background: #1e293b;
-    }
-
     table {
       width: 100%;
       border-collapse: collapse;
@@ -112,7 +108,6 @@
     col.col-name { width: 32%; }
     col.col-num  { width: 13.6%; }
 
-    /* Editable Name header */
     th.editable-header input {
       width: 100%;
       height: 100%;
@@ -126,11 +121,6 @@
       padding: 0 4px;
     }
 
-    th.editable-header input:focus {
-      background: rgba(255, 255, 255, 0.12);
-    }
-
-    /* Data input rows */
     td input {
       width: 100%;
       height: 100%;
@@ -153,106 +143,78 @@
       background: rgba(37, 99, 235, 0.12);
     }
 
-    /* Row 2: Base input row */
-    tr.row-base {
-      background: var(--base-bg);
-    }
-    tr.row-base td input {
-      font-weight: 600;
-    }
+    tr.row-base { background: var(--base-bg); }
+    tr.row-base td input { font-weight: 600; }
 
-    /* Row 5: Difference / Remaining row */
-    tr.row-diff {
-      background: var(--diff-bg);
-      font-weight: 700;
-    }
-    tr.row-diff td input {
-      color: var(--diff-text);
-      font-weight: 700;
-      cursor: default;
-    }
-    tr.row-diff td.negative {
-      background: var(--diff-neg-bg);
-    }
-    tr.row-diff td.negative input {
-      color: var(--diff-neg-text);
-    }
+    tr.row-diff { background: var(--diff-bg); font-weight: 700; }
+    tr.row-diff td input { color: var(--diff-text); font-weight: 700; cursor: default; }
+    tr.row-diff td.negative { background: var(--diff-neg-bg); }
+    tr.row-diff td.negative input { color: var(--diff-neg-text); }
 
-    /* Locked styling for Row 1, Row 2, and Row 5 label */
     .locked-cell {
       opacity: 0.78;
       cursor: not-allowed !important;
     }
 
-    /* Pop-out modal: anchored at bottom, translucent/tinted with edge linings */
+    /* Compact tinted modal anchored to visualViewport bottom */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.18);
+      background: rgba(15, 23, 42, 0.14);
       display: none;
-      align-items: flex-end;
-      justify-content: center;
-      padding: 10px 10px 14px;
       z-index: 1000;
     }
 
     .modal-backdrop.open {
-      display: flex;
+      display: block;
     }
 
     .modal {
-      background: rgba(255, 255, 255, 0.78);
+      position: fixed;
+      left: 8px;
+      right: 8px;
+      bottom: 8px;
+      margin: 0 auto;
+      max-width: 420px;
+      background: rgba(255, 255, 255, 0.82);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       border: 1.5px solid rgba(30, 41, 59, 0.35);
-      width: 100%;
-      max-width: 360px;
       border-radius: 14px;
-      padding: 14px;
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+      padding: 10px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+      transition: none;
+    }
+
+    .modal-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 6px;
     }
 
     .modal-title {
-      font-size: 0.95rem;
+      font-size: 0.85rem;
       font-weight: 700;
-      margin: 0 0 10px;
-      text-align: center;
       color: #0f172a;
-    }
-
-    .choice-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .choice-btn {
-      background: rgba(239, 246, 255, 0.85);
-      color: #1d4ed8;
-      border: 1px solid rgba(37, 99, 235, 0.35);
-      padding: 12px 0;
-      font-size: 1.05rem;
-      border-radius: 10px;
-    }
-
-    .choice-btn:hover {
-      background: rgba(219, 234, 254, 0.95);
+      white-space: nowrap;
     }
 
     .custom-row {
       display: flex;
-      gap: 8px;
-      margin-bottom: 8px;
+      gap: 6px;
+      flex: 1;
     }
 
     .custom-input {
-      flex: 1;
-      background: rgba(255, 255, 255, 0.85);
-      border: 1px solid rgba(30, 41, 59, 0.3);
+      width: 100%;
+      min-width: 0;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(30, 41, 59, 0.35);
       border-radius: 8px;
-      padding: 10px;
-      font-size: 1rem;
+      padding: 7px 8px;
+      font-size: 0.95rem;
       text-align: center;
       outline: none;
     }
@@ -261,63 +223,62 @@
       border-color: var(--primary);
     }
 
+    .btn-set {
+      padding: 7px 12px;
+      font-size: 0.85rem;
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .choice-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .choice-btn {
+      background: rgba(239, 246, 255, 0.88);
+      color: #1d4ed8;
+      border: 1px solid rgba(37, 99, 235, 0.35);
+      padding: 10px 0;
+      font-size: 0.95rem;
+      border-radius: 8px;
+    }
+
     .modal-footer {
       display: flex;
-      gap: 8px;
+      gap: 6px;
     }
 
     .btn-modal-clear {
       flex: 1;
-      background: rgba(254, 226, 226, 0.88);
+      padding: 8px;
+      font-size: 0.85rem;
+      background: rgba(254, 226, 226, 0.9);
       color: #b91c1c;
       border: 1px solid rgba(185, 28, 28, 0.3);
     }
 
     .btn-modal-cancel {
       flex: 1;
-      background: rgba(229, 231, 235, 0.88);
+      padding: 8px;
+      font-size: 0.85rem;
+      background: rgba(229, 231, 235, 0.9);
       color: #374151;
       border: 1px solid rgba(55, 65, 81, 0.25);
     }
 
-    /* Mobile optimization */
     @media (max-width: 600px) {
-      body {
-        padding: 0;
-        background: var(--card);
-      }
-
-      .app {
-        max-width: 100%;
-        padding: 14px 8px;
-        border-radius: 0;
-        box-shadow: none;
-        min-height: 100vh;
-      }
-
-      .header-bar button {
-        flex: 1;
-        padding: 12px 10px;
-      }
-
-      th, td {
-        height: 44px;
-      }
-
+      body { padding: 0; background: var(--card); }
+      .app { max-width: 100%; padding: 14px 8px; border-radius: 0; box-shadow: none; min-height: 100vh; }
+      .header-bar button { flex: 1; padding: 12px 10px; }
+      th, td { height: 44px; }
       col.col-name { width: 30%; }
       col.col-num  { width: 14%; }
-
-      th, th.editable-header input, td input {
-        font-size: 0.9rem;
-      }
-
-      td input {
-        padding: 0 2px;
-      }
-
-      td:first-child input {
-        padding: 0 6px;
-      }
+      th, th.editable-header input, td input { font-size: 0.9rem; }
+      td input { padding: 0 2px; }
+      td:first-child input { padding: 0 6px; }
     }
   </style>
 </head>
@@ -337,7 +298,6 @@
         <col class="col-num" />
         <col class="col-num" />
       </colgroup>
-      <!-- Row 1: Editable Name + Fixed R P L M C -->
       <thead>
         <tr>
           <th class="editable-header">
@@ -350,15 +310,19 @@
           <th>C</th>
         </tr>
       </thead>
-      <!-- Rows 2 to 5 -->
       <tbody id="tableBody"></tbody>
     </table>
   </div>
 
-  <!-- Pop-out modal for Rows 3 & 4 numeric cells -->
   <div id="choiceModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event)">
-    <div class="modal">
-      <div id="modalTitle" class="modal-title">Select Deduction</div>
+    <div id="modalCard" class="modal">
+      <div class="modal-top">
+        <div id="modalTitle" class="modal-title">Row 3 • R</div>
+        <div class="custom-row">
+          <input id="customValueInput" class="custom-input" type="text" inputmode="decimal" placeholder="Custom" />
+          <button class="btn-set" onclick="applyCustomChoice()">Set</button>
+        </div>
+      </div>
       <div class="choice-grid">
         <button class="choice-btn" onclick="selectChoice(5)">5</button>
         <button class="choice-btn" onclick="selectChoice(10)">10</button>
@@ -366,10 +330,6 @@
         <button class="choice-btn" onclick="selectChoice(20)">20</button>
         <button class="choice-btn" onclick="selectChoice(25)">25</button>
         <button class="choice-btn" onclick="selectChoice(30)">30</button>
-      </div>
-      <div class="custom-row">
-        <input id="customValueInput" class="custom-input" type="text" inputmode="decimal" placeholder="Custom" />
-        <button class="btn-enter" onclick="applyCustomChoice()">Set</button>
       </div>
       <div class="modal-footer">
         <button class="btn-modal-clear" onclick="selectChoice('')">Clear</button>
@@ -379,8 +339,8 @@
   </div>
 
   <script>
-    const ROWS = 4; // 0: Base (Row 2), 1 & 2: Deduct (Rows 3 & 4), 3: Difference (Row 5)
-    const COLS = 6; // Name, R, P, L, M, C
+    const ROWS = 4;
+    const COLS = 6;
     const COL_LABELS = ["Name", "R", "P", "L", "M", "C"];
     const STORAGE_KEY = "inventory_rplmc_data";
     const LOCK_KEY = "inventory_rplmc_locked";
@@ -389,6 +349,7 @@
     const colNameInput = document.getElementById("col-name");
     const clearLockBtn = document.getElementById("clearLockBtn");
     const choiceModal = document.getElementById("choiceModal");
+    const modalCard = document.getElementById("modalCard");
     const modalTitle = document.getElementById("modalTitle");
     const customValueInput = document.getElementById("customValueInput");
 
@@ -396,6 +357,20 @@
     let tapCount = 0;
     let tapTimer = null;
     let activeTargetInput = null;
+
+    function syncModalToViewport() {
+      if (!choiceModal.classList.contains("open")) return;
+      if (window.visualViewport) {
+        const vv = window.visualViewport;
+        const bottomOffset = Math.max(8, window.innerHeight - (vv.height + vv.offsetTop) + 8);
+        modalCard.style.bottom = `${bottomOffset}px`;
+      }
+    }
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", syncModalToViewport);
+      window.visualViewport.addEventListener("scroll", syncModalToViewport);
+    }
 
     function buildRows() {
       tableBody.innerHTML = "";
@@ -415,7 +390,6 @@
             if (r === 0) input.placeholder = "Base";
             else if (r === 3) input.placeholder = "Remaining";
             else input.placeholder = `Item ${r}`;
-
             input.addEventListener("input", saveData);
           } else {
             input.inputMode = "decimal";
@@ -425,11 +399,9 @@
               input.readOnly = true;
               input.tabIndex = -1;
             } else if (r === 1 || r === 2) {
-              // Rows 3 & 4: open pop-out modal on tap/click
               input.readOnly = true;
               input.addEventListener("click", () => openModal(r, c, input));
             } else {
-              // Row 2: Base input
               input.addEventListener("input", () => {
                 calculateDifferences();
                 saveData();
@@ -451,17 +423,14 @@
       clearLockBtn.textContent = isLocked ? "🔒" : "Clear";
       clearLockBtn.classList.toggle("locked", isLocked);
 
-      // Row 1: Name header
       colNameInput.readOnly = isLocked;
       colNameInput.classList.toggle("locked-cell", isLocked);
 
-      // Row 2 (data index 0): all columns
       document.querySelectorAll('input[data-row="0"]').forEach(inp => {
         inp.readOnly = isLocked;
         inp.classList.toggle("locked-cell", isLocked);
       });
 
-      // Row 5 (data index 3): label column (col 0)
       const row5Label = document.querySelector('input[data-row="3"][data-col="0"]');
       if (row5Label) {
         row5Label.readOnly = isLocked;
@@ -493,11 +462,13 @@
       modalTitle.textContent = `${rowLabel} • ${COL_LABELS[c]}`;
       customValueInput.value = inputEl.value;
       choiceModal.classList.add("open");
+      syncModalToViewport();
     }
 
     function closeModal() {
       choiceModal.classList.remove("open");
       activeTargetInput = null;
+      customValueInput.blur();
     }
 
     function closeModalOnBackdrop(event) {
