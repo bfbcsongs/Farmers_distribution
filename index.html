@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, interactive-widget=resizes-content" />
-  <title>Inventory App (3 Tables)</title>
+  <title>Inventory App (3 Tables) — paulm</title>
   <style>
     :root {
       --bg: #f4f6f9;
@@ -68,12 +68,13 @@
       --theme-border: #93c5fd;
     }
 
-    .theme-teal {
-      --theme-header: #115e59;
-      --theme-primary: #0d9488;
-      --theme-primary-hover: #0f766e;
-      --theme-base-bg: #ccfbf1;
-      --theme-border: #5eead4;
+    .theme-yellow {
+      --theme-header: #854d0e;
+      --theme-primary: #eab308;
+      --theme-primary-hover: #ca8a04;
+      --theme-primary-text: #1f2937;
+      --theme-base-bg: #fef08a;
+      --theme-border: #facc15;
     }
 
     .theme-purple {
@@ -104,7 +105,7 @@
 
     .btn-enter {
       background: var(--theme-primary, #2563eb);
-      color: #ffffff;
+      color: var(--theme-primary-text, #ffffff);
     }
 
     .btn-enter:hover {
@@ -262,9 +263,9 @@
     }
 
     .master-list li.tx-table-2 {
-      background: #ccfbf1;
-      border-color: #0d9488;
-      color: #115e59;
+      background: #fef08a;
+      border-color: #ca8a04;
+      color: #713f12;
     }
 
     .master-list li.tx-table-3 {
@@ -307,6 +308,13 @@
       color: #64748b;
       text-align: center;
       padding: 10px 0;
+    }
+
+    .app-footer {
+      text-align: center;
+      font-size: 0.78rem;
+      color: #64748b;
+      padding-top: 2px;
     }
 
     /* Compact tinted modal anchored to visualViewport bottom */
@@ -474,7 +482,7 @@
     const MASTER_LIST_KEY = "inventory_rplmc_master_list";
     const TABLES = [
       { id: 1, label: "Table1", theme: "theme-blue",   storageKey: "inventory_rplmc_data_1", lockKey: "inventory_rplmc_locked_1" },
-      { id: 2, label: "Table2", theme: "theme-teal",   storageKey: "inventory_rplmc_data_2", lockKey: "inventory_rplmc_locked_2" },
+      { id: 2, label: "Table2", theme: "theme-yellow", storageKey: "inventory_rplmc_data_2", lockKey: "inventory_rplmc_locked_2" },
       { id: 3, label: "Table3", theme: "theme-purple", storageKey: "inventory_rplmc_data_3", lockKey: "inventory_rplmc_locked_3" }
     ];
 
@@ -495,7 +503,7 @@
 
     function inferTableId(tableName) {
       const lower = String(tableName || "").toLowerCase();
-      if (lower === "table2") return 2;
+      if (lower === "table2" || lower === "bing") return 2;
       if (lower === "table3") return 3;
       return 1;
     }
@@ -980,6 +988,11 @@
 
     TABLES.forEach(buildTableInstance);
     buildMasterListCard();
+
+    const footer = document.createElement("div");
+    footer.className = "app-footer";
+    footer.textContent = "created by paulm • paulm(katupo)";
+    appEl.appendChild(footer);
   </script>
 </body>
 </html>
