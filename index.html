@@ -184,15 +184,15 @@
       cursor: not-allowed !important;
     }
 
-    /* Pop-out modal for Rows 3 & 4 */
+    /* Pop-out modal: anchored at bottom, translucent/tinted with edge linings */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.5);
+      background: rgba(15, 23, 42, 0.18);
       display: none;
-      align-items: center;
+      align-items: flex-end;
       justify-content: center;
-      padding: 16px;
+      padding: 10px 10px 14px;
       z-index: 1000;
     }
 
@@ -201,50 +201,55 @@
     }
 
     .modal {
-      background: #ffffff;
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(30, 41, 59, 0.35);
       width: 100%;
-      max-width: 340px;
+      max-width: 360px;
       border-radius: 14px;
-      padding: 18px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+      padding: 14px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
     }
 
     .modal-title {
-      font-size: 1rem;
+      font-size: 0.95rem;
       font-weight: 700;
-      margin: 0 0 14px;
+      margin: 0 0 10px;
       text-align: center;
-      color: var(--text);
+      color: #0f172a;
     }
 
     .choice-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 12px;
+      gap: 8px;
+      margin-bottom: 10px;
     }
 
     .choice-btn {
-      background: #eff6ff;
+      background: rgba(239, 246, 255, 0.85);
       color: #1d4ed8;
-      padding: 14px 0;
+      border: 1px solid rgba(37, 99, 235, 0.35);
+      padding: 12px 0;
       font-size: 1.05rem;
       border-radius: 10px;
     }
 
     .choice-btn:hover {
-      background: #dbeafe;
+      background: rgba(219, 234, 254, 0.95);
     }
 
     .custom-row {
       display: flex;
       gap: 8px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
     }
 
     .custom-input {
       flex: 1;
-      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid rgba(30, 41, 59, 0.3);
       border-radius: 8px;
       padding: 10px;
       font-size: 1rem;
@@ -263,14 +268,16 @@
 
     .btn-modal-clear {
       flex: 1;
-      background: #fee2e2;
+      background: rgba(254, 226, 226, 0.88);
       color: #b91c1c;
+      border: 1px solid rgba(185, 28, 28, 0.3);
     }
 
     .btn-modal-cancel {
       flex: 1;
-      background: #e5e7eb;
+      background: rgba(229, 231, 235, 0.88);
       color: #374151;
+      border: 1px solid rgba(55, 65, 81, 0.25);
     }
 
     /* Mobile optimization */
@@ -486,7 +493,6 @@
       modalTitle.textContent = `${rowLabel} • ${COL_LABELS[c]}`;
       customValueInput.value = inputEl.value;
       choiceModal.classList.add("open");
-      setTimeout(() => customValueInput.focus(), 50);
     }
 
     function closeModal() {
