@@ -58,6 +58,7 @@
       font-size: 0.95rem;
       font-weight: 600;
       cursor: pointer;
+      touch-action: manipulation;
     }
 
     .btn-enter {
@@ -76,6 +77,15 @@
 
     .btn-clear:hover {
       background: #fecaca;
+    }
+
+    .btn-clear.locked {
+      background: #334155;
+      color: #ffffff;
+    }
+
+    .btn-clear.locked:hover {
+      background: #1e293b;
     }
 
     table {
@@ -168,6 +178,101 @@
       color: var(--diff-neg-text);
     }
 
+    /* Locked styling for Row 1, Row 2, and Row 5 label */
+    .locked-cell {
+      opacity: 0.78;
+      cursor: not-allowed !important;
+    }
+
+    /* Pop-out modal for Rows 3 & 4 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #ffffff;
+      width: 100%;
+      max-width: 340px;
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+    }
+
+    .modal-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin: 0 0 14px;
+      text-align: center;
+      color: var(--text);
+    }
+
+    .choice-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .choice-btn {
+      background: #eff6ff;
+      color: #1d4ed8;
+      padding: 14px 0;
+      font-size: 1.05rem;
+      border-radius: 10px;
+    }
+
+    .choice-btn:hover {
+      background: #dbeafe;
+    }
+
+    .custom-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .custom-input {
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 1rem;
+      text-align: center;
+      outline: none;
+    }
+
+    .custom-input:focus {
+      border-color: var(--primary);
+    }
+
+    .modal-footer {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-modal-clear {
+      flex: 1;
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .btn-modal-cancel {
+      flex: 1;
+      background: #e5e7eb;
+      color: #374151;
+    }
+
     /* Mobile optimization */
     @media (max-width: 600px) {
       body {
@@ -213,7 +318,7 @@
   <div class="app">
     <div class="header-bar">
       <button class="btn-enter" onclick="applyDeductions()">Enter</button>
-      <button class="btn-clear" onclick="clearData()">Clear</button>
+      <button id="clearLockBtn" class="btn-clear" onclick="handleClearLockTap()">Clear</button>
     </div>
 
     <table id="inventoryTable">
@@ -243,13 +348,47 @@
     </table>
   </div>
 
+  <!-- Pop-out modal for Rows 3 & 4 numeric cells -->
+  <div id="choiceModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event)">
+    <div class="modal">
+      <div id="modalTitle" class="modal-title">Select Deduction</div>
+      <div class="choice-grid">
+        <button class="choice-btn" onclick="selectChoice(5)">5</button>
+        <button class="choice-btn" onclick="selectChoice(10)">10</button>
+        <button class="choice-btn" onclick="selectChoice(15)">15</button>
+        <button class="choice-btn" onclick="selectChoice(20)">20</button>
+        <button class="choice-btn" onclick="selectChoice(25)">25</button>
+        <button class="choice-btn" onclick="selectChoice(30)">30</button>
+      </div>
+      <div class="custom-row">
+        <input id="customValueInput" class="custom-input" type="text" inputmode="decimal" placeholder="Custom" />
+        <button class="btn-enter" onclick="applyCustomChoice()">Set</button>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-modal-clear" onclick="selectChoice('')">Clear</button>
+        <button class="btn-modal-cancel" onclick="closeModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const ROWS = 4; // 0: Base (Row 2), 1 & 2: Deduct (Rows 3 & 4), 3: Difference (Row 5)
     const COLS = 6; // Name, R, P, L, M, C
+    const COL_LABELS = ["Name", "R", "P", "L", "M", "C"];
     const STORAGE_KEY = "inventory_rplmc_data";
+    const LOCK_KEY = "inventory_rplmc_locked";
 
     const tableBody = document.getElementById("tableBody");
     const colNameInput = document.getElementById("col-name");
+    const clearLockBtn = document.getElementById("clearLockBtn");
+    const choiceModal = document.getElementById("choiceModal");
+    const modalTitle = document.getElementById("modalTitle");
+    const customValueInput = document.getElementById("customValueInput");
+
+    let isLocked = false;
+    let tapCount = 0;
+    let tapTimer = null;
+    let activeTargetInput = null;
 
     function buildRows() {
       tableBody.innerHTML = "";
@@ -269,20 +408,26 @@
             if (r === 0) input.placeholder = "Base";
             else if (r === 3) input.placeholder = "Remaining";
             else input.placeholder = `Item ${r}`;
+
+            input.addEventListener("input", saveData);
           } else {
             input.inputMode = "decimal";
             input.placeholder = "0";
+
             if (r === 3) {
               input.readOnly = true;
               input.tabIndex = -1;
+            } else if (r === 1 || r === 2) {
+              // Rows 3 & 4: open pop-out modal on tap/click
+              input.readOnly = true;
+              input.addEventListener("click", () => openModal(r, c, input));
+            } else {
+              // Row 2: Base input
+              input.addEventListener("input", () => {
+                calculateDifferences();
+                saveData();
+              });
             }
-          }
-
-          if (!(r === 3 && c > 0)) {
-            input.addEventListener("input", () => {
-              calculateDifferences();
-              saveData();
-            });
           }
 
           td.appendChild(input);
@@ -290,6 +435,89 @@
         }
         tableBody.appendChild(tr);
       }
+    }
+
+    function applyLockState(locked) {
+      isLocked = locked;
+      localStorage.setItem(LOCK_KEY, JSON.stringify(isLocked));
+
+      clearLockBtn.textContent = isLocked ? "🔒" : "Clear";
+      clearLockBtn.classList.toggle("locked", isLocked);
+
+      // Row 1: Name header
+      colNameInput.readOnly = isLocked;
+      colNameInput.classList.toggle("locked-cell", isLocked);
+
+      // Row 2 (data index 0): all columns
+      document.querySelectorAll('input[data-row="0"]').forEach(inp => {
+        inp.readOnly = isLocked;
+        inp.classList.toggle("locked-cell", isLocked);
+      });
+
+      // Row 5 (data index 3): label column (col 0)
+      const row5Label = document.querySelector('input[data-row="3"][data-col="0"]');
+      if (row5Label) {
+        row5Label.readOnly = isLocked;
+        row5Label.classList.toggle("locked-cell", isLocked);
+      }
+    }
+
+    function handleClearLockTap() {
+      tapCount += 1;
+      clearTimeout(tapTimer);
+
+      if (tapCount >= 5) {
+        tapCount = 0;
+        applyLockState(!isLocked);
+        return;
+      }
+
+      tapTimer = setTimeout(() => {
+        if (tapCount > 0 && tapCount < 5 && !isLocked) {
+          clearData();
+        }
+        tapCount = 0;
+      }, 650);
+    }
+
+    function openModal(r, c, inputEl) {
+      activeTargetInput = inputEl;
+      const rowLabel = r === 1 ? "Row 3" : "Row 4";
+      modalTitle.textContent = `${rowLabel} • ${COL_LABELS[c]}`;
+      customValueInput.value = inputEl.value;
+      choiceModal.classList.add("open");
+      setTimeout(() => customValueInput.focus(), 50);
+    }
+
+    function closeModal() {
+      choiceModal.classList.remove("open");
+      activeTargetInput = null;
+    }
+
+    function closeModalOnBackdrop(event) {
+      if (event.target === choiceModal) {
+        closeModal();
+      }
+    }
+
+    function selectChoice(val) {
+      if (!activeTargetInput) return;
+      activeTargetInput.value = val === "" ? "" : String(val);
+      calculateDifferences();
+      saveData();
+      closeModal();
+    }
+
+    function applyCustomChoice() {
+      if (!activeTargetInput) return;
+      const raw = customValueInput.value.trim();
+      if (raw === "") {
+        selectChoice("");
+        return;
+      }
+      const num = parseFloat(raw);
+      if (isNaN(num)) return;
+      selectChoice(num);
     }
 
     function parseNum(val) {
@@ -313,7 +541,6 @@
       }
     }
 
-    // Push deductions into Base row and clear rows 3 & 4
     function applyDeductions() {
       for (let c = 1; c < COLS; c++) {
         const baseInput = document.querySelector(`input[data-row="0"][data-col="${c}"]`);
@@ -330,7 +557,6 @@
         d2Input.value = "";
       }
 
-      // Also clear the item names in rows 3 & 4
       document.querySelector(`input[data-row="1"][data-col="0"]`).value = "";
       document.querySelector(`input[data-row="2"][data-col="0"]`).value = "";
 
@@ -368,13 +594,21 @@
           });
         }
       }
+      const savedLock = localStorage.getItem(LOCK_KEY);
+      applyLockState(savedLock === "true");
       calculateDifferences();
     }
 
     function clearData() {
-      if (!confirm("Clear all input rows?")) return;
+      if (!confirm("Clear all unlocked input rows?")) return;
       document.querySelectorAll("#tableBody input").forEach(input => {
-        if (!input.readOnly) input.value = "";
+        const r = Number(input.dataset.row);
+        const c = Number(input.dataset.col);
+        const isRow5Diff = r === 3 && c > 0;
+        const isLockedRow = isLocked && (r === 0 || (r === 3 && c === 0));
+        if (!isRow5Diff && !isLockedRow) {
+          input.value = "";
+        }
       });
       calculateDifferences();
       saveData();
