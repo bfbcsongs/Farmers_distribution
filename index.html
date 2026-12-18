@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
   <title>Inventory App</title>
   <style>
     :root {
@@ -43,7 +43,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
+      gap: 8px;
     }
 
     h1 {
@@ -52,8 +53,9 @@
     }
 
     .status {
-      font-size: 0.85rem;
+      font-size: 0.8rem;
       color: var(--muted);
+      white-space: nowrap;
     }
 
     table {
@@ -74,7 +76,12 @@
       font-weight: 600;
       text-align: center;
       user-select: none;
+      font-size: 0.95rem;
     }
+
+    /* Column widths: give Name more room, R P L M C equal room */
+    col.col-name { width: 32%; }
+    col.col-num  { width: 13.6%; }
 
     /* Editable Name header */
     th.editable-header input {
@@ -84,10 +91,10 @@
       border: none;
       color: #ffffff;
       font-weight: 600;
-      font-size: 1rem;
+      font-size: 0.95rem;
       text-align: center;
       outline: none;
-      padding: 0 8px;
+      padding: 0 4px;
     }
 
     th.editable-header input:focus {
@@ -99,15 +106,17 @@
       width: 100%;
       height: 100%;
       border: none;
-      padding: 0 10px;
+      padding: 0 4px;
       font-size: 0.95rem;
       text-align: center;
       outline: none;
       background: transparent;
+      min-width: 0;
     }
 
     td:first-child input {
       text-align: left;
+      padding: 0 8px;
     }
 
     td input:focus {
@@ -117,12 +126,12 @@
     .actions {
       display: flex;
       gap: 10px;
-      margin-top: 18px;
+      margin-top: 16px;
       justify-content: flex-end;
     }
 
     button {
-      padding: 8px 16px;
+      padding: 10px 16px;
       border-radius: 6px;
       border: none;
       font-size: 0.9rem;
@@ -147,6 +156,54 @@
     .btn-export:hover {
       background: var(--primary-hover);
     }
+
+    /* Mobile optimization */
+    @media (max-width: 600px) {
+      body {
+        padding: 0;
+        background: var(--card);
+      }
+
+      .app {
+        max-width: 100%;
+        padding: 14px 8px;
+        border-radius: 0;
+        box-shadow: none;
+        min-height: 100vh;
+      }
+
+      h1 {
+        font-size: 1.2rem;
+      }
+
+      th, td {
+        height: 44px;
+      }
+
+      col.col-name { width: 30%; }
+      col.col-num  { width: 14%; }
+
+      th, th.editable-header input, td input {
+        font-size: 0.9rem;
+      }
+
+      td input {
+        padding: 0 2px;
+      }
+
+      td:first-child input {
+        padding: 0 6px;
+      }
+
+      .actions {
+        justify-content: stretch;
+      }
+
+      button {
+        flex: 1;
+        padding: 12px 10px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -157,10 +214,18 @@
     </div>
 
     <table id="inventoryTable">
+      <colgroup>
+        <col class="col-name" />
+        <col class="col-num" />
+        <col class="col-num" />
+        <col class="col-num" />
+        <col class="col-num" />
+        <col class="col-num" />
+      </colgroup>
       <!-- Row 1: Editable Name + Fixed R P L M C -->
       <thead>
         <tr>
-          <th class="editable-header" style="width: 35%;">
+          <th class="editable-header">
             <input type="text" id="col-name" value="Name" title="Click to edit column name" />
           </th>
           <th>R</th>
@@ -197,6 +262,9 @@
           const td = document.createElement("td");
           const input = document.createElement("input");
           input.type = "text";
+          if (c > 0) {
+            input.inputMode = "numeric";
+          }
           input.dataset.row = r;
           input.dataset.col = c;
           input.placeholder = c === 0 ? `Item ${r + 1}` : "0";
