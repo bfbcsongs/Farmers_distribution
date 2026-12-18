@@ -14,6 +14,11 @@
       --header-bg: #1e293b;
       --text: #111827;
       --muted: #6b7280;
+      --base-bg: #dbeafe;      /* Row 2: Base input */
+      --diff-bg: #dcfce7;      /* Row 5: Remaining (positive/zero) */
+      --diff-text: #166534;
+      --diff-neg-bg: #fee2e2;  /* Row 5: Remaining (negative) */
+      --diff-neg-text: #991b1b;
     }
 
     * {
@@ -79,7 +84,6 @@
       font-size: 0.95rem;
     }
 
-    /* Column widths: give Name more room, R P L M C equal room */
     col.col-name { width: 32%; }
     col.col-num  { width: 13.6%; }
 
@@ -112,6 +116,7 @@
       outline: none;
       background: transparent;
       min-width: 0;
+      color: var(--text);
     }
 
     td:first-child input {
@@ -120,7 +125,32 @@
     }
 
     td input:focus {
-      background: #eff6ff;
+      background: rgba(37, 99, 235, 0.12);
+    }
+
+    /* Row 2: Base input row */
+    tr.row-base {
+      background: var(--base-bg);
+    }
+    tr.row-base td input {
+      font-weight: 600;
+    }
+
+    /* Row 5: Difference / Remaining row */
+    tr.row-diff {
+      background: var(--diff-bg);
+      font-weight: 700;
+    }
+    tr.row-diff td input {
+      color: var(--diff-text);
+      font-weight: 700;
+      cursor: default;
+    }
+    tr.row-diff td.negative {
+      background: var(--diff-neg-bg);
+    }
+    tr.row-diff td.negative input {
+      color: var(--diff-neg-text);
     }
 
     .actions {
@@ -235,7 +265,7 @@
           <th>C</th>
         </tr>
       </thead>
-      <!-- Rows 2 to 5: Input rows -->
+      <!-- Rows 2 to 5 -->
       <tbody id="tableBody"></tbody>
     </table>
 
@@ -246,7 +276,7 @@
   </div>
 
   <script>
-    const ROWS = 4; // Rows 2 to 5
+    const ROWS = 4; // 0: Base (Row 2), 1 & 2: Deduct (Rows 3 & 4), 3: Difference (Row 5)
     const COLS = 6; // Name, R, P, L, M, C
     const STORAGE_KEY = "inventory_rplmc_data";
 
@@ -258,21 +288,61 @@
       tableBody.innerHTML = "";
       for (let r = 0; r < ROWS; r++) {
         const tr = document.createElement("tr");
+        if (r === 0) tr.className = "row-base";
+        if (r === 3) tr.className = "row-diff";
+
         for (let c = 0; c < COLS; c++) {
           const td = document.createElement("td");
           const input = document.createElement("input");
           input.type = "text";
-          if (c > 0) {
-            input.inputMode = "numeric";
-          }
           input.dataset.row = r;
           input.dataset.col = c;
-          input.placeholder = c === 0 ? `Item ${r + 1}` : "0";
-          input.addEventListener("input", saveData);
+
+          if (c === 0) {
+            if (r === 0) input.placeholder = "Base";
+            else if (r === 3) input.placeholder = "Remaining";
+            else input.placeholder = `Item ${r}`;
+          } else {
+            input.inputMode = "decimal";
+            input.placeholder = "0";
+            if (r === 3) {
+              input.readOnly = true;
+              input.tabIndex = -1;
+            }
+          }
+
+          if (!(r === 3 && c > 0)) {
+            input.addEventListener("input", () => {
+              calculateDifferences();
+              saveData();
+            });
+          }
+
           td.appendChild(input);
           tr.appendChild(td);
         }
         tableBody.appendChild(tr);
+      }
+    }
+
+    function parseNum(val) {
+      const n = parseFloat(val);
+      return isNaN(n) ? 0 : n;
+    }
+
+    function calculateDifferences() {
+      for (let c = 1; c < COLS; c++) {
+        const base = parseNum(document.querySelector(`input[data-row="0"][data-col="${c}"]`).value);
+        const d1   = parseNum(document.querySelector(`input[data-row="1"][data-col="${c}"]`).value);
+        const d2   = parseNum(document.querySelector(`input[data-row="2"][data-col="${c}"]`).value);
+        const diff = Math.round((base - d1 - d2) * 100) / 100;
+
+        const diffInput = document.querySelector(`input[data-row="3"][data-col="${c}"]`);
+        diffInput.value = diff;
+
+        const td = diffInput.parentElement;
+        if (diff < 0) td.classList.add("negative");
+        else td.classList.remove("negative");
       }
     }
 
@@ -295,22 +365,27 @@
 
     function loadData() {
       const saved = localStorage.getItem(STORAGE_KEY);
-      if (!saved) return;
-      const data = JSON.parse(saved);
-      if (data.nameHeader) colNameInput.value = data.nameHeader;
-      if (data.rows) {
-        data.rows.forEach((rowData, r) => {
-          rowData.forEach((val, c) => {
-            const input = document.querySelector(`input[data-row="${r}"][data-col="${c}"]`);
-            if (input) input.value = val;
+      if (saved) {
+        const data = JSON.parse(saved);
+        if (data.nameHeader) colNameInput.value = data.nameHeader;
+        if (data.rows) {
+          data.rows.forEach((rowData, r) => {
+            rowData.forEach((val, c) => {
+              const input = document.querySelector(`input[data-row="${r}"][data-col="${c}"]`);
+              if (input && !(r === 3 && c > 0)) input.value = val;
+            });
           });
-        });
+        }
       }
+      calculateDifferences();
     }
 
     function clearData() {
       if (!confirm("Clear all input rows?")) return;
-      document.querySelectorAll("#tableBody input").forEach(input => (input.value = ""));
+      document.querySelectorAll("#tableBody input").forEach(input => {
+        if (!input.readOnly) input.value = "";
+      });
+      calculateDifferences();
       saveData();
     }
 
