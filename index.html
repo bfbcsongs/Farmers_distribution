@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventory App</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --border: #d1d5db;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --header-bg: #1e293b;
+      --text: #111827;
+      --muted: #6b7280;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 40px 20px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .app {
+      background: var(--card);
+      width: 100%;
+      max-width: 780px;
+      padding: 24px;
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+    }
+
+    .header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      margin: 0;
+    }
+
+    .status {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0;
+      height: 46px;
+    }
+
+    th {
+      background: var(--header-bg);
+      color: #ffffff;
+      font-weight: 600;
+      text-align: center;
+      user-select: none;
+    }
+
+    /* Editable Name header */
+    th.editable-header input {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 1rem;
+      text-align: center;
+      outline: none;
+      padding: 0 8px;
+    }
+
+    th.editable-header input:focus {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    /* Data input rows */
+    td input {
+      width: 100%;
+      height: 100%;
+      border: none;
+      padding: 0 10px;
+      font-size: 0.95rem;
+      text-align: center;
+      outline: none;
+      background: transparent;
+    }
+
+    td:first-child input {
+      text-align: left;
+    }
+
+    td input:focus {
+      background: #eff6ff;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 18px;
+      justify-content: flex-end;
+    }
+
+    button {
+      padding: 8px 16px;
+      border-radius: 6px;
+      border: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-clear {
+      background: #fee2e2;
+      color: #b91c1c;
+    }
+
+    .btn-clear:hover {
+      background: #fecaca;
+    }
+
+    .btn-export {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-export:hover {
+      background: var(--primary-hover);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header-bar">
+      <h1>Inventory App</h1>
+      <span class="status" id="status">All changes saved</span>
+    </div>
+
+    <table id="inventoryTable">
+      <!-- Row 1: Editable Name + Fixed R P L M C -->
+      <thead>
+        <tr>
+          <th class="editable-header" style="width: 35%;">
+            <input type="text" id="col-name" value="Name" title="Click to edit column name" />
+          </th>
+          <th>R</th>
+          <th>P</th>
+          <th>L</th>
+          <th>M</th>
+          <th>C</th>
+        </tr>
+      </thead>
+      <!-- Rows 2 to 5: Input rows -->
+      <tbody id="tableBody"></tbody>
+    </table>
+
+    <div class="actions">
+      <button class="btn-clear" onclick="clearData()">Clear Inputs</button>
+      <button class="btn-export" onclick="exportCSV()">Export CSV</button>
+    </div>
+  </div>
+
+  <script>
+    const ROWS = 4; // Rows 2 to 5
+    const COLS = 6; // Name, R, P, L, M, C
+    const STORAGE_KEY = "inventory_rplmc_data";
+
+    const tableBody = document.getElementById("tableBody");
+    const colNameInput = document.getElementById("col-name");
+    const statusEl = document.getElementById("status");
+
+    function buildRows() {
+      tableBody.innerHTML = "";
+      for (let r = 0; r < ROWS; r++) {
+        const tr = document.createElement("tr");
+        for (let c = 0; c < COLS; c++) {
+          const td = document.createElement("td");
+          const input = document.createElement("input");
+          input.type = "text";
+          input.dataset.row = r;
+          input.dataset.col = c;
+          input.placeholder = c === 0 ? `Item ${r + 1}` : "0";
+          input.addEventListener("input", saveData);
+          td.appendChild(input);
+          tr.appendChild(td);
+        }
+        tableBody.appendChild(tr);
+      }
+    }
+
+    function saveData() {
+      const data = {
+        nameHeader: colNameInput.value || "Name",
+        rows: []
+      };
+      for (let r = 0; r < ROWS; r++) {
+        const rowData = [];
+        for (let c = 0; c < COLS; c++) {
+          const input = document.querySelector(`input[data-row="${r}"][data-col="${c}"]`);
+          rowData.push(input.value);
+        }
+        data.rows.push(rowData);
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      statusEl.textContent = "Saved just now";
+    }
+
+    function loadData() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (!saved) return;
+      const data = JSON.parse(saved);
+      if (data.nameHeader) colNameInput.value = data.nameHeader;
+      if (data.rows) {
+        data.rows.forEach((rowData, r) => {
+          rowData.forEach((val, c) => {
+            const input = document.querySelector(`input[data-row="${r}"][data-col="${c}"]`);
+            if (input) input.value = val;
+          });
+        });
+      }
+    }
+
+    function clearData() {
+      if (!confirm("Clear all input rows?")) return;
+      document.querySelectorAll("#tableBody input").forEach(input => (input.value = ""));
+      saveData();
+    }
+
+    function exportCSV() {
+      const headers = [colNameInput.value || "Name", "R", "P", "L", "M", "C"];
+      let csv = headers.map(h => `"${h.replace(/"/g, '""')}"`).join(",") + "\n";
+
+      for (let r = 0; r < ROWS; r++) {
+        const rowVals = [];
+        for (let c = 0; c < COLS; c++) {
+          const val = document.querySelector(`input[data-row="${r}"][data-col="${c}"]`).value;
+          rowVals.push(`"${val.replace(/"/g, '""')}"`);
+        }
+        csv += rowVals.join(",") + "\n";
+      }
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "inventory.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    colNameInput.addEventListener("input", saveData);
+    buildRows();
+    loadData();
+  </script>
+</body>
+</html>
