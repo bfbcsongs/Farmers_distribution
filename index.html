@@ -255,6 +255,24 @@
       border: 1px solid #e2e8f0;
     }
 
+    .master-list li.tx-table-1 {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1e293b;
+    }
+
+    .master-list li.tx-table-2 {
+      background: #f0fdfa;
+      border-color: #5eead4;
+      color: #115e59;
+    }
+
+    .master-list li.tx-table-3 {
+      background: #f5f3ff;
+      border-color: #c4b5fd;
+      color: #4c1d95;
+    }
+
     .master-row {
       display: grid;
       grid-template-columns: 1.2fr 1.2fr 0.7fr;
@@ -263,7 +281,7 @@
     }
 
     .master-table {
-      font-weight: 600;
+      font-weight: 700;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -271,7 +289,7 @@
 
     .master-item {
       text-align: center;
-      color: #334155;
+      opacity: 0.9;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -280,7 +298,6 @@
     .master-qty {
       text-align: right;
       font-weight: 700;
-      color: #0f172a;
       white-space: nowrap;
     }
 
@@ -476,17 +493,28 @@
       return isNaN(n) ? 0 : n;
     }
 
+    function inferTableId(tableName) {
+      const lower = String(tableName || "").toLowerCase();
+      if (lower === "table2") return 2;
+      if (lower === "table3") return 3;
+      return 1;
+    }
+
     function normalizeTransaction(entry) {
       if (entry && typeof entry === "object") {
+        const table = entry.table || "Table1";
         return {
-          table: entry.table || "Table1",
+          tableId: entry.tableId || inferTableId(table),
+          table,
           item: entry.item || "deliver boy",
           qty: entry.qty || ""
         };
       }
       const parts = String(entry || "").trim().split(/\s+/);
+      const table = parts[0] || "Table1";
       return {
-        table: parts[0] || "Table1",
+        tableId: inferTableId(table),
+        table,
         item: parts[1] || "deliver boy",
         qty: parts.slice(2).join(" ")
       };
@@ -590,7 +618,6 @@
           });
         }
       }
-      // Always enforce fixed role labels on rows 3 & 4
       [1, 2].forEach(r => {
         const roleInput = getCell(tableId, r, 0);
         if (roleInput) roleInput.value = FIXED_ROLE_LABELS[r];
@@ -632,6 +659,7 @@
       masterTransactions.forEach(entry => {
         const tx = normalizeTransaction(entry);
         const li = document.createElement("li");
+        li.className = `tx-table-${tx.tableId}`;
         li.innerHTML = `
           <div class="master-row">
             <span class="master-table"></span>
@@ -678,7 +706,6 @@
         row5Label.classList.toggle("locked-cell", locked);
       }
 
-      // Rows 3 & 4 labels are always locked & uneditable
       [1, 2].forEach(r => {
         const roleInput = getCell(tableId, r, 0);
         if (roleInput) {
@@ -729,6 +756,7 @@
         if (entries.length > 0) {
           entries.forEach(entry => {
             masterTransactions.push({
+              tableId: cfg.id,
               table: tableName,
               item: itemName,
               qty: entry
