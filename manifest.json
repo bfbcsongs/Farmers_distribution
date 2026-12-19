@@ -1,0 +1,22 @@
+{
+  "name": "Inventory App (3 Tables) — paulm",
+  "short_name": "Inventory RPLMC",
+  "description": "3-table RPLMC inventory deductions and Master List PWA",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#f4f6f9",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
