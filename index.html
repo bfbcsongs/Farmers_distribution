@@ -3,6 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#f4f6f9" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Inventory RPLMC" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <title>Inventory App (3 Tables) — paulm</title>
   <style>
     :root {
@@ -450,26 +458,26 @@
 <body>
   <div id="app" class="app"></div>
 
-  <div id="choiceModal" class="modal-backdrop" onclick="closeModalOnBackdrop(event)">
+  <div id="choiceModal" class="modal-backdrop">
     <div id="modalCard" class="modal">
       <div class="modal-top">
         <div id="modalTitle" class="modal-title">Table 1 • R</div>
         <div class="custom-row">
           <input id="customValueInput" class="custom-input" type="text" inputmode="decimal" placeholder="Custom" />
-          <button class="btn-set" onclick="applyCustomChoice()">Set</button>
+          <button id="setCustomBtn" type="button" class="btn-set">Set</button>
         </div>
       </div>
       <div class="choice-grid">
-        <button class="choice-btn" onclick="selectChoice(5)">5</button>
-        <button class="choice-btn" onclick="selectChoice(10)">10</button>
-        <button class="choice-btn" onclick="selectChoice(15)">15</button>
-        <button class="choice-btn" onclick="selectChoice(20)">20</button>
-        <button class="choice-btn" onclick="selectChoice(25)">25</button>
-        <button class="choice-btn" onclick="selectChoice(30)">30</button>
+        <button type="button" class="choice-btn" data-choice="5">5</button>
+        <button type="button" class="choice-btn" data-choice="10">10</button>
+        <button type="button" class="choice-btn" data-choice="15">15</button>
+        <button type="button" class="choice-btn" data-choice="20">20</button>
+        <button type="button" class="choice-btn" data-choice="25">25</button>
+        <button type="button" class="choice-btn" data-choice="30">30</button>
       </div>
       <div class="modal-footer">
-        <button class="btn-modal-clear" onclick="selectChoice('')">Clear</button>
-        <button class="btn-modal-cancel" onclick="closeModal()">Close</button>
+        <button id="modalClearBtn" type="button" class="btn-modal-clear">Clear</button>
+        <button id="modalCloseBtn" type="button" class="btn-modal-cancel">Close</button>
       </div>
     </div>
   </div>
@@ -493,8 +501,16 @@
     const customValueInput = document.getElementById("customValueInput");
 
     const tableState = {};
-    let activeTarget = null; // { tableId, input }
+    let activeTarget = null;
     let masterTransactions = [];
+
+    function safeStorageGet(key) {
+      try { return localStorage.getItem(key); } catch { return null; }
+    }
+
+    function safeStorageSet(key, value) {
+      try { localStorage.setItem(key, value); } catch (e) { console.warn("Storage write skipped:", e); }
+    }
 
     function parseNum(val) {
       const n = parseFloat(val);
@@ -603,48 +619,52 @@
         }
         data.rows.push(rowData);
       }
-      localStorage.setItem(cfg.storageKey, JSON.stringify(data));
+      safeStorageSet(cfg.storageKey, JSON.stringify(data));
     }
 
     function loadData(tableId) {
       const cfg = TABLES.find(t => t.id === tableId);
-      const saved = localStorage.getItem(cfg.storageKey);
+      const saved = safeStorageGet(cfg.storageKey);
       const colNameInput = document.getElementById(`col-name-${tableId}`);
       if (saved) {
-        const data = JSON.parse(saved);
-        if (data.nameHeader) colNameInput.value = data.nameHeader;
-        if (Array.isArray(data.deductedTotals) && data.deductedTotals.length === COLS) {
-          tableState[tableId].deductedTotals = data.deductedTotals;
-        }
-        if (data.rows) {
-          data.rows.forEach((rowData, r) => {
-            rowData.forEach((val, c) => {
-              const input = getCell(tableId, r, c);
-              if (!input || (r === 3 && c > 0)) return;
-              input.value = (c === 0 && FIXED_ROLE_LABELS[r]) ? FIXED_ROLE_LABELS[r] : val;
+        try {
+          const data = JSON.parse(saved);
+          if (data.nameHeader) colNameInput.value = data.nameHeader;
+          if (Array.isArray(data.deductedTotals) && data.deductedTotals.length === COLS) {
+            tableState[tableId].deductedTotals = data.deductedTotals;
+          }
+          if (data.rows) {
+            data.rows.forEach((rowData, r) => {
+              rowData.forEach((val, c) => {
+                const input = getCell(tableId, r, c);
+                if (!input || (r === 3 && c > 0)) return;
+                input.value = (c === 0 && FIXED_ROLE_LABELS[r]) ? FIXED_ROLE_LABELS[r] : val;
+              });
             });
-          });
+          }
+        } catch (e) {
+          console.warn("Failed to parse saved table data:", e);
         }
       }
       [1, 2].forEach(r => {
         const roleInput = getCell(tableId, r, 0);
         if (roleInput) roleInput.value = FIXED_ROLE_LABELS[r];
       });
-      const savedLock = localStorage.getItem(cfg.lockKey);
+      const savedLock = safeStorageGet(cfg.lockKey);
       applyLockState(tableId, savedLock === "true");
       calculateDifferences(tableId);
     }
 
     function saveMasterList() {
-      localStorage.setItem(MASTER_LIST_KEY, JSON.stringify(masterTransactions));
+      safeStorageSet(MASTER_LIST_KEY, JSON.stringify(masterTransactions));
     }
 
     function loadMasterList() {
       try {
-        const saved = localStorage.getItem(MASTER_LIST_KEY);
+        const saved = safeStorageGet(MASTER_LIST_KEY);
         const parsed = saved ? JSON.parse(saved) : [];
         masterTransactions = Array.isArray(parsed) ? parsed.map(normalizeTransaction) : [];
-      } catch (e) {
+      } catch {
         masterTransactions = [];
       }
       renderMasterList();
@@ -693,7 +713,7 @@
     function applyLockState(tableId, locked) {
       const cfg = TABLES.find(t => t.id === tableId);
       tableState[tableId].isLocked = locked;
-      localStorage.setItem(cfg.lockKey, JSON.stringify(locked));
+      safeStorageSet(cfg.lockKey, JSON.stringify(locked));
 
       const clearBtn = document.getElementById(`clear-btn-${tableId}`);
       clearBtn.textContent = locked ? "🔒" : "Clear";
@@ -830,10 +850,6 @@
       customValueInput.blur();
     }
 
-    function closeModalOnBackdrop(event) {
-      if (event.target === choiceModal) closeModal();
-    }
-
     function selectChoice(val) {
       if (!activeTarget) return;
       activeTarget.input.value = val === "" ? "" : String(val);
@@ -854,6 +870,25 @@
       selectChoice(num);
     }
 
+    choiceModal.addEventListener("click", (e) => {
+      if (e.target === choiceModal) closeModal();
+    });
+
+    document.getElementById("setCustomBtn").addEventListener("click", applyCustomChoice);
+    customValueInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        applyCustomChoice();
+      }
+    });
+
+    document.querySelectorAll(".choice-btn[data-choice]").forEach(btn => {
+      btn.addEventListener("click", () => selectChoice(btn.dataset.choice));
+    });
+
+    document.getElementById("modalClearBtn").addEventListener("click", () => selectChoice(""));
+    document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
+
     function buildTableInstance(cfg) {
       tableState[cfg.id] = {
         isLocked: false,
@@ -871,11 +906,13 @@
       headerBar.className = "header-bar";
 
       const enterBtn = document.createElement("button");
+      enterBtn.type = "button";
       enterBtn.className = "btn-enter";
       enterBtn.textContent = "Enter";
       enterBtn.addEventListener("click", () => applyDeductions(cfg.id));
 
       const clearBtn = document.createElement("button");
+      clearBtn.type = "button";
       clearBtn.id = `clear-btn-${cfg.id}`;
       clearBtn.className = "btn-clear";
       clearBtn.textContent = "Clear";
@@ -977,12 +1014,13 @@
       card.innerHTML = `
         <div class="master-header">
           <h2>Master List</h2>
-          <button class="btn-clear-list" onclick="clearMasterList()">Clear List</button>
+          <button id="clearMasterBtn" type="button" class="btn-clear-list">Clear List</button>
         </div>
         <p id="masterEmpty" class="master-empty">No transactions yet.</p>
         <ol id="masterList" class="master-list" style="display:none;"></ol>
       `;
       appEl.appendChild(card);
+      document.getElementById("clearMasterBtn").addEventListener("click", clearMasterList);
       loadMasterList();
     }
 
@@ -993,6 +1031,17 @@
     footer.className = "app-footer";
     footer.textContent = "created by paulm • paulm(katupo)";
     appEl.appendChild(footer);
+
+    if (
+      "serviceWorker" in navigator &&
+      (window.location.protocol === "https:" ||
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1")
+    ) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+      });
+    }
   </script>
 </body>
 </html>
